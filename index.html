@@ -15,8 +15,8 @@
 <meta property="og:description" content="De l'énergie ou un revenu à côté ? Réponds en quelques secondes et repars avec une première étape.">
 <meta name="twitter:card" content="summary_large_image">
 <!-- Si l'adresse du site change, la changer aussi dans ces deux lignes. -->
-<meta property="og:url" content="https://valdln.netlify.app/">
-<meta property="og:image" content="https://valdln.netlify.app/apercu.jpg?v=2">
+<meta property="og:url" content="https://valdln24.github.io/">
+<meta property="og:image" content="https://valdln24.github.io/apercu.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Il te manque quoi en ce moment ? Valentin, @val.dln">
@@ -280,7 +280,10 @@ const CONFIG = {
       usage: "Ton email sert à te prévenir pour cette routine. Il n'est jamais revendu.",
       merci: "C'est noté. Je t'écris dès que la routine [mois] est prête.",
       dm: "Écrire à Valentin",
-      message: "Salut Valentin, je viens de m'inscrire pour ta routine [mois]. J'ai hâte de la voir !"
+      message: "Salut Valentin, je viens de m'inscrire pour ta routine [mois]. J'ai hâte de la voir !",
+      // sans formulaire (GitHub Pages) : un message Instagram à la place de l'email
+      texteSansEmail: "Elle arrive bientôt. Écris-moi, je te préviens dès qu'elle est prête.",
+      messageSansEmail: "Salut Valentin, tu me préviens quand ta routine [mois] est prête ?"
     },
     email: "Ton email",
     accord: "Je veux aussi recevoir par email les prochaines routines de Valentin et ses promos LR. Facultatif.",
@@ -307,6 +310,28 @@ const CONFIG = {
 
   interface: { retour: "Retour", progression: "Question [n] sur [total]", fermer: "Fermer" },
 
+  // La page reconnaît son hébergeur à son adresse. Seul Netlify sait recevoir des emails :
+  // ailleurs, la routine passe par un message Instagram et s'ouvre sans email une fois publiée.
+  hebergeurs: {
+    netlify: {
+      emails: true,
+      nom: "Netlify, Inc., 101 2nd Street, San Francisco, CA 94105, États-Unis, netlify.com",
+      donnees: [
+        "Routine du mois : ton email est enregistré pour te prévenir quand elle est prête et pour te l'ouvrir. Valentin ne t'écrit pour autre chose que si tu as coché la case, et tu peux changer d'avis à tout moment. Une marque gardée dans ton navigateur évite de te redemander ton email.",
+        "Ton email est conservé pendant 3 ans au plus chez Netlify, l'entreprise américaine qui héberge cette page. Il n'est ni vendu ni partagé. Tu peux demander à le voir, à le corriger ou à le faire effacer, et saisir la CNIL (cnil.fr)."
+      ]
+    },
+    github: {
+      emails: false,
+      nom: "GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis, github.com",
+      donnees: [
+        "Routine du mois : aucun email n'est demandé, tout passe par un message Instagram.",
+        "Tu peux demander à Valentin quelles données il a sur toi, les faire corriger ou effacer, et saisir la CNIL (cnil.fr)."
+      ]
+    }
+  },
+
+  // [hébergeur] et [données] sont remplis avec le bloc du dessus
   pied: {
     avis: "Conseils bien-être généraux, ils ne remplacent pas un avis médical.",
     fenetres: [
@@ -315,13 +340,12 @@ const CONFIG = {
         "Adresse : 91 avenue André Boulloche, 39100 Dole, France",
         "SIRET : 103 127 288 00019",
         "Contact : 06 36 47 01 31",
-        "Hébergeur : Netlify, Inc., 101 2nd Street, San Francisco, CA 94105, États-Unis, netlify.com"
+        "Hébergeur : [hébergeur]"
       ] },
       { titre: "Confidentialité", texte: [
         "Cette page ne dépose aucun cookie. Les deux tests ne demandent ni nom ni email.",
         "Tes réponses et tes cases cochées restent dans ton navigateur. Elles ne sont pas envoyées à Valentin.",
-        "Routine du mois : ton email est enregistré pour te prévenir quand elle est prête et pour te l'ouvrir. Valentin ne t'écrit pour autre chose que si tu as coché la case, et tu peux changer d'avis à tout moment. Une marque gardée dans ton navigateur évite de te redemander ton email.",
-        "Ton email est conservé pendant 3 ans au plus chez Netlify, l'entreprise américaine qui héberge cette page. Il n'est ni vendu ni partagé. Tu peux demander à le voir, à le corriger ou à le faire effacer, et saisir la CNIL (cnil.fr).",
+        "[données]",
         "Les boutons copient un message dans ton téléphone. Valentin ne le reçoit que si tu l'envoies toi-même sur Instagram, qui applique ses propres règles.",
         "L'hébergeur peut enregistrer des données techniques de connexion, comme l'adresse IP, pour faire fonctionner et protéger le site.",
         "Responsable : Valentin Delaine",
@@ -360,6 +384,7 @@ const CONFIG = {
   /* Routine du mois : annoncée (« bientot »), puis ouverte une fois publiée et remplie. ?apercu la montre avant. */
   const R = CONFIG.routine, C = R.contenu, CLE_ROUTINE = "val.dln.routine";
   const apercu = new URLSearchParams(location.search).has("apercu");
+  const H = CONFIG.hebergeurs[location.hostname.endsWith(".netlify.app") ? "netlify" : "github"];
   const vide = t => !t || t.includes("[À COMPLÉTER");
   const moments = C.moments.map(m => ({ ...m, etapes: m.etapes.filter(e => e && (apercu || !vide(e))) })).filter(m => m.etapes.length);
   const prete = (apercu || C.etat === "publiee") && moments.length > 0;
@@ -483,13 +508,15 @@ const CONFIG = {
       const entete = [barre(), titre(avecMois(R.titre)), el("p", { class: "conseil" }, C.theme)];
       const B = R.bientot;
       if (!prete && inscrit === C.mois) return [...entete, el("p", { class: "rythme" }, avecMois(B.merci)), ...boutonDM(B.dm, avecMois(B.message))];
-      if (prete && inscrit) return [...entete, C.intro && el("p", { class: "rythme" }, C.intro),
+      if (prete && (inscrit || !H.emails)) return [...entete, C.intro && el("p", { class: "rythme" }, C.intro),
         ...moments.map(m => el("section", { class: "moment" }, el("h2", {}, m.titre), ...m.etapes.map(t => el("p", {}, t)))),
         promo && el("section", { class: "infos promo" }, el("small", {}, R.promo), el("p", {}, promo.texte),
           promo.fin && el("p", {}, R.fin + " " + new Date(promo.fin + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" })),
           promo.lien && el("a", { href: promo.lien, rel: "noopener sponsored" }, R.lienPromo)),
         el("p", { class: "pub" }, R.prudence),
         ...boutonDM(R.dm, avecMois(R.message))];
+
+      if (!H.emails) return [...entete, el("p", { class: "rythme" }, B.texteSansEmail), ...boutonDM(B.bouton, avecMois(B.messageSansEmail))];
 
       const email = el("input", { type: "email", name: "email", autocomplete: "email", inputmode: "email", required: "", maxlength: "254", "aria-describedby": "faute-email" });
       const accord = el("input", { type: "checkbox" });
@@ -586,7 +613,7 @@ const CONFIG = {
   const P = CONFIG.pied;
   document.getElementById("pied").append(el("p", {}, P.avis), el("div", {}, ...P.fenetres.map((f, i) => {
     const d = el("dialog", { "data-teinte": "creme", "aria-labelledby": "fen" + i },
-      el("h2", { id: "fen" + i, tabindex: "-1", autofocus: "" }, f.titre), ...f.texte.map(t => el("p", {}, t)),
+      el("h2", { id: "fen" + i, tabindex: "-1", autofocus: "" }, f.titre), ...f.texte.flatMap(t => t === "[données]" ? H.donnees : t.replace("[hébergeur]", H.nom)).map(t => el("p", {}, t)),
       el("button", { class: "bouton", type: "button", onclick: () => d.close() }, CONFIG.interface.fermer));
     d.addEventListener("click", e => { const r = d.getBoundingClientRect(); if (e.clientY && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) d.close(); });
     document.body.append(d);
